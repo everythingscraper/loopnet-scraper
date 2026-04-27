@@ -1,50 +1,51 @@
 # LoopNet Scraper — Commercial Real Estate Listings (Apify Actor)
 
-Scrape commercial real estate listings from **[LoopNet](https://www.loopnet.com)** at scale: addresses, asking prices, property types, broker contact info, listing URLs and more. Production-ready Akamai/CoStar bypass, US residential proxy rotation, and structured JSON output.
+Pull asking prices, broker contacts, addresses, and property details from **[LoopNet](https://www.loopnet.com)** at deal-flow scale. Production-grade Akamai bypass via US residential proxies, optional ScrapFly fallback, and structured JSON ready for your CRE underwriting model.
 
-> 👉 Run it on Apify (no install): **[apify.com/hotels-scrapers/loopnet-scraper](https://apify.com/hotels-scrapers/loopnet-scraper)**
+🔗 **Run it on Apify (zero-install):** https://apify.com/hotels-scrapers/loopnet-scraper
 
-This repository contains a minimal **Python example** showing how to call the deployed Actor through the Apify API and pull results. The full scraper source lives on Apify.
+This repo is a small **Python client example** that fires the Actor over the Apify API and prints the top results sorted by asking price.
 
-## What this LoopNet scraper extracts
+## Why this exists
 
-| Field | Description |
+LoopNet is the largest publicly indexed CRE marketplace in North America — and the only programmatic way in (without a CoStar enterprise contract) is scraping. This Actor handles the hard parts: residential US IPs, Akamai's `_abck` cookie ladder, click-to-reveal broker contacts, and de-dup across paginated search results. You provide a search URL; it provides a clean dataset.
+
+## Output fields
+
+| Field | What it is |
 |---|---|
 | `url` | Canonical LoopNet listing URL |
 | `address` | Full property address |
-| `askingPrice` | Listed asking price (string, raw from LoopNet) |
-| `propertyType` | office / retail / industrial / multifamily / land / hospitality / specialty |
-| `brokerContact` | Broker name, firm, phone, email when public |
-| `description` | Listing description text |
+| `askingPrice` | Listed asking price (string, raw — parse if needed) |
+| `propertyType` | office · retail · industrial · multifamily · land · hospitality · specialty |
+| `brokerContact` | `{name, firm, phone, email}` when public |
+| `description` | Full listing description |
 | `images` | Photo URLs |
 | `coordinates` | Lat/lng when published |
 
-## Quick start — Python example
+## Quick start
 
 ```bash
 git clone https://github.com/everythingscraper/loopnet-scraper.git
 cd loopnet-scraper
 pip install -r requirements.txt
-export APIFY_TOKEN=your_apify_token   # https://console.apify.com/settings/integrations
-python main.py
+APIFY_TOKEN=your_token python main.py
 ```
 
-`main.py` calls the Actor synchronously, waits for the run to finish, and prints the first 5 listings plus a link to the full dataset (JSON / CSV / Excel / XML).
+The script ranks the top 5 office listings in Dallas by asking price and prints them. Get your API token at https://console.apify.com/settings/integrations.
 
-## How to scrape LoopNet — input options
+## Input options at a glance
 
-The Actor accepts either:
+- 🔗 `searchUrls` — paste any LoopNet search URL (takes precedence over the slug-based fields).
+- 📍 `locations` + `propertyType` — slug list (`["dallas-tx", "austin-tx"]`) plus one of the seven types.
+- 🔢 `maxListings` — hard cap (1–1000).
+- 🌐 `proxyConfiguration` — **US residential is required**. LoopNet blocks 100 % of datacenter IPs.
+- 🛡️ `scrapflyApiKey` — optional Akamai fallback for hardened pages.
+- 🍪 `costarCookies` — bring-your-own session cookies for CoStar-gated fields.
 
-- **`searchUrls`** — paste any LoopNet search URL (e.g. `https://www.loopnet.com/search/office/dallas-tx/for-sale/`). Takes precedence.
-- **`locations` + `propertyType`** — slug list like `["dallas-tx", "austin-tx"]` plus one of: `office`, `retail`, `industrial`, `multifamily`, `land`, `hospitality`, `specialty`.
-- **`maxListings`** — cap the run (1–1000).
-- **`proxyConfiguration`** — **US residential is required**. LoopNet blocks 100% of datacenter IPs.
-- **`scrapflyApiKey`** — optional fallback for hardened Akamai pages.
-- **`costarCookies`** — optional bring-your-own-cookies for CoStar-gated data.
+Full schema lives on the **[Apify Input tab](https://apify.com/hotels-scrapers/loopnet-scraper/input-schema)**.
 
-Full schema: see the **[Input tab on Apify](https://apify.com/hotels-scrapers/loopnet-scraper/input-schema)**.
-
-## Sample output
+## Sample dataset row
 
 ```json
 {
@@ -61,41 +62,42 @@ Full schema: see the **[Input tab on Apify](https://apify.com/hotels-scrapers/lo
 }
 ```
 
-Datasets export as **JSON, CSV, Excel, HTML, or XML** from the Apify Storage tab or the Apify API.
+Export the run as **JSON, CSV, Excel, HTML, or XML** from Apify Storage — or pull via the Apify API.
 
-## How much does it cost to scrape LoopNet?
+## Pricing
 
-Pay-per-result: **$4.00 per 1,000 listings**. The Apify Free plan ($5 platform credit) covers ≈ 1,250 LoopNet listings. The Starter plan ($49/mo) covers ≈ 12,250 listings. Pricing scales linearly.
+Pay-per-result: **$4.00 per 1,000 listings.**
+
+| Apify plan | Monthly credit | ≈ LoopNet listings |
+|---|---|---|
+| Free | $5 | 1,250 |
+| Starter | $49 | 12,250 |
+| Scale | $499 | 124,750 |
 
 ## FAQ
 
-**Does LoopNet have an official API?**
-No public API. Scraping the public website is the only programmatic route for non-CoStar customers.
+**Is there a LoopNet API?** No public one. CoStar-tier customers have private feeds; everyone else scrapes.
 
-**Will datacenter or non-US residential proxies work?**
-No. LoopNet (Akamai-protected) blocks them aggressively. Use `apifyProxyGroups: ["RESIDENTIAL"]` with `apifyProxyCountry: "US"`.
+**Will residential non-US proxies work?** No. Akamai geo-fences hard. Pin `apifyProxyCountry: "US"`.
 
-**Can I get CoStar-gated data (broker emails, sold comps)?**
-Only if you supply your own CoStar session cookies via `costarCookies`. The scraper never logs cookie values.
+**How fresh is the data?** Live — every run hits LoopNet directly. Schedule it for daily comp pulls.
 
-**Why are some listings missing the broker phone?**
-LoopNet hides contact info behind a click-to-reveal on hardened listings. The scraper resolves these where the residential proxy hand-shakes successfully.
+**Can I get sold-comp / leased-comp data?** Only via `costarCookies` BYOC injection. The free LoopNet tier doesn't expose comps.
 
-**Can I run this on a schedule?**
-Yes — use Apify's built-in **[Schedules](https://docs.apify.com/platform/schedules)** or trigger via the API/webhook from your own infra.
+**Why is broker phone sometimes missing?** Click-to-reveal hardening on a fraction of listings. The Actor resolves most of them on retry.
 
-**Need a custom feature or a different field?**
-Open an issue on this repo or contact us via the [Apify Actor page](https://apify.com/hotels-scrapers/loopnet-scraper).
+**Can I trigger this from Make / n8n / Zapier / a webhook?** Yes — the Actor exposes first-party integrations and a standard webhook on dataset created.
 
-## Other Apify Actors by everythingscraper
+## Other Apify Actors
 
-- 🏠 **[Airbnb Full-Data Scraper](https://github.com/everythingscraper/airbnb-scraper)** — STR metrics, ADR, RevPAR, 12-month calendar
-- 🏨 **[Trip.com Hotel Scraper](https://github.com/everythingscraper/trip-hotel-scraper)** — hotel pricing across 51 countries
-- 🏖️ **[Traveloka Hotel Scraper](https://github.com/everythingscraper/traveloka-hotel-scraper)** — Southeast Asia hotel data
+- 🏠 [Airbnb Scraper](https://github.com/everythingscraper/airbnb-scraper) — STR metrics, ADR, RevPAR, 12-month calendar
+- 🏨 [Trip.com Hotel Scraper](https://github.com/everythingscraper/trip-hotel-scraper) — hotel pricing across 51 countries
+- 🏖️ [Traveloka Hotel Scraper](https://github.com/everythingscraper/traveloka-hotel-scraper) — Southeast Asia hotel data
+- 📊 [Moz Domain Authority Checker](https://github.com/everythingscraper/moz-domain-authority-checker) — DA / PA / backlinks at scale
 
-## Is it legal to scrape LoopNet?
+## Legality
 
-This scraper is intended for ethical use — market research, comp analysis, and aggregations of publicly available commercial real estate listings. It does not bypass paywalls or extract private user data. You are responsible for complying with LoopNet's Terms of Service, the CFAA, GDPR, and any other regulations that apply to your jurisdiction and use case. If unsure, consult your lawyers.
+This Actor reads only publicly visible LoopNet listings. It does not bypass authentication or harvest private user data. Listings frequently include personal data (broker names, phones) — that data is regulated by GDPR / CCPA / local equivalents. Use it for legitimate CRE research and consult counsel where relevant.
 
 ## License
 

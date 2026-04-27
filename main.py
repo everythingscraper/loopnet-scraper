@@ -1,27 +1,35 @@
-"""Run the LoopNet Scraper Apify Actor and print results.
+"""LoopNet Scraper — Apify Actor client example.
 
-Get your Apify API token: https://console.apify.com/settings/integrations
-Actor page: https://apify.com/hotels-scrapers/loopnet-scraper
+Runs the deployed Actor for a single LoopNet search URL and prints the
+top results sorted by asking price (descending).
 
-Install:
-    pip install -r requirements.txt
-
-Run:
-    APIFY_TOKEN=your_token python main.py
+Docs:
+    https://apify.com/hotels-scrapers/loopnet-scraper
+Token:
+    https://console.apify.com/settings/integrations
 """
 
+from __future__ import annotations
+
 import os
+import re
 
 from apify_client import ApifyClient
 
 ACTOR_ID = "hotels-scrapers/loopnet-scraper"
 
 
-def main() -> None:
-    token = os.environ.get("APIFY_TOKEN")
-    if not token:
-        raise SystemExit("Set APIFY_TOKEN env var. Get one at https://console.apify.com/settings/integrations")
+def _to_number(price: str | None) -> float:
+    if not price:
+        return 0.0
+    digits = re.sub(r"[^\d.]", "", price)
+    try:
+        return float(digits)
+    except ValueError:
+        return 0.0
 
+
+def run(token: str) -> None:
     client = ApifyClient(token)
 
     run_input = {
@@ -34,21 +42,23 @@ def main() -> None:
         },
     }
 
-    print(f"Starting actor {ACTOR_ID} ...")
-    run = client.actor(ACTOR_ID).call(run_input=run_input)
+    print(f"▶  starting {ACTOR_ID}")
+    actor_run = client.actor(ACTOR_ID).call(run_input=run_input)
+    print(f"   status={actor_run['status']}  run_id={actor_run['id']}")
+    print(f"   console: https://console.apify.com/actors/runs/{actor_run['id']}\n")
 
-    print(f"Run finished: {run['status']}  (run id: {run['id']})")
-    print(f"Console: https://console.apify.com/actors/runs/{run['id']}\n")
+    items = client.dataset(actor_run["defaultDatasetId"]).list_items().items
+    items.sort(key=lambda i: _to_number(i.get("askingPrice")), reverse=True)
 
-    dataset = client.dataset(run["defaultDatasetId"])
-    items = dataset.list_items().items
-    print(f"Got {len(items)} listings.\n")
-
+    print(f"top {min(5, len(items))} of {len(items)} listings by asking price\n")
     for item in items[:5]:
-        print(f"- {item.get('address', '?'):60}  {item.get('askingPrice', '?')}")
+        print(f"   {item.get('askingPrice', '—'):>14}   {item.get('address', '—')}")
 
-    print(f"\nFull dataset: https://api.apify.com/v2/datasets/{run['defaultDatasetId']}/items?format=json")
+    print(f"\nfull dataset → https://api.apify.com/v2/datasets/{actor_run['defaultDatasetId']}/items?format=json")
 
 
 if __name__ == "__main__":
-    main()
+    api_token = os.environ.get("APIFY_TOKEN")
+    if not api_token:
+        raise SystemExit("Set APIFY_TOKEN — see https://console.apify.com/settings/integrations")
+    run(api_token)
